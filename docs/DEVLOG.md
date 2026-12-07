@@ -48,6 +48,15 @@ Write a line **every time** something goes wrong and how it was solved.
 
 ## Phase 3 – Completion
 
+*2026-12-07*
+- Code pushed to the public GitHub repo, so the server can clone it without a login.
+- `terraform plan` → 8 resources to add (IAM role, policy, instance profile, security group + 3 rules, EC2). `terraform apply` took about 30 seconds.
+- user-data installed nginx, Python and the app; `/health` answered about 50 seconds after the server was created.
+- Tested on the public URL:
+  - *"Which flights arrive at Arlanda from London tonight?"* → five flights, lookup `ARN, arrivals, London, 18:00–23:59`.
+  - *"Går det något flyg från Bromma till Visby i morgon?"* → answered in Swedish, two flights, lookup `BMA, departures, Visby, tomorrow`.
+  - *"Write me a poem about cats"* → politely refused, no lookup (stays on topic).
+
 ---
 
 ## Questions answered during the project
