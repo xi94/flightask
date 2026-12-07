@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlightAsk</title>
+<style>
+  :root {
+    --bg: #f4f6fa; --card: #ffffff; --text: #18202e; --muted: #5d6878;
+    --accent: #1f5fd1; --accent-soft: #e6eefc; --line: #dde3ec; --error: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #10141c; --card: #181e29; --text: #e8ecf3; --muted: #9aa5b5;
+      --accent: #7aa7ff; --accent-soft: #1d2a44; --line: #2a3342; --error: #ff8a80;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 32px 16px 48px; }
+  h1 { margin: 0; font-size: 28px; letter-spacing: -0.02em; }
+  .lead { margin: 4px 0 24px; color: var(--muted); }
+  form { display: flex; gap: 8px; }
+  input { flex: 1; min-width: 0; padding: 12px 14px; font: inherit; color: var(--text);
+          background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+  input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button { padding: 12px 18px; font: inherit; font-weight: 600; color: #fff;
+           background: var(--accent); border: 0; border-radius: 10px; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: wait; }
+  .examples { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 28px; }
+  .examples button { padding: 6px 12px; font-size: 14px; font-weight: 500;
+                     color: var(--accent); background: var(--accent-soft); }
+  .chat { display: flex; flex-direction: column; gap: 14px; }
+  .q, .a { padding: 14px 16px; border-radius: 12px; white-space: pre-wrap; }
+  .q { align-self: flex-end; max-width: 85%; background: var(--accent); color: #fff; }
+  .a { background: var(--card); border: 1px solid var(--line); }
+  .a.error { color: var(--error); }
+  .meta { margin-top: 8px; font-size: 13px; color: var(--muted); }
+  footer { margin-top: 40px; font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>FlightAsk</h1>
+  <p class="lead">Ask about live arrivals and departures at Sweden's ten state-owned airports – in English or Swedish.</p>
+
+  <form id="form">
+    <input id="question" maxlength="300" autocomplete="off"
+           placeholder="e.g. Which flights from London land at Arlanda tonight?" aria-label="Your question">
+    <button id="send" type="submit">Ask</button>
+  </form>
+
+  <div class="examples" id="examples">
+    <button type="button">Which flights from London land at Arlanda tonight?</button>
+    <button type="button">Är SK1415 försenat idag?</button>
+    <button type="button">När går nästa flyg från Bromma till Visby?</button>
+    <button type="button">Which gate does the next Norwegian flight to Oslo leave from at Landvetter?</button>
+  </div>
+
+  <div class="chat" id="chat"></div>
+
+  <footer>
+    Flight data from the Swedavia FlightInfo API. Answers are written by an AI model (Google Gemini)
+    and can contain mistakes – check important times with your airline. Your question is sent to Google
+    to be answered, so do not write personal details. Student project, not affiliated with Swedavia.
+  </footer>
+</main>
+
+<script>
+  const form = document.getElementById("form");
+  const input = document.getElementById("question");
+  const send = document.getElementById("send");
+  const chat = document.getElementById("chat");
+
+  function bubble(cls, text) {
+    const div = document.createElement("div");
+    div.className = cls;
+    div.textContent = text;          // textContent: never run HTML from the answer
+    chat.prepend(div);
+    return div;
+  }
+
+  async function ask(question) {
+    send.disabled = true;
+    const answer = bubble("a", "Looking up flights…");
+    bubble("q", question);
+    try {
+      const res = await fetch("/api/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Something went wrong.");
+      answer.textContent = data.answer;
+      if (data.lookups && data.lookups.length) {
+        const meta = document.createElement("div");
+        meta.className = "meta";
+        meta.textContent = "Looked up: " + data.lookups
+          .map(l => `${l.airport} ${l.direction} ${l.date}${l.city ? " (" + l.city + ")" : ""}`)
+          .join(", ");
+        answer.appendChild(meta);
+      }
+    } catch (err) {
+      answer.classList.add("error");
+      answer.textContent = err.message;
+    } finally {
+      send.disabled = false;
+      input.focus();
+    }
+  }
+
+  form.addEventListener("submit", e => {
+    e.preventDefault();
+    const q = input.value.trim();
+    if (q) { input.value = ""; ask(q); }
+  });
+
+  document.getElementById("examples").addEventListener("click", e => {
+    if (e.target.tagName === "BUTTON") ask(e.target.textContent);
+  });
+</script>
+</body>
+</html>
